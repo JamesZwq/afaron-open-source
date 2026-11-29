@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 The webssh authors
+asyncvnc==1.3.0
+cffi==2.1.1
+cryptography==50.0.2
+keysymdef==1.2.0
+numpy==2.5.5
+pillow==13.0.0
+pycparser==3.12

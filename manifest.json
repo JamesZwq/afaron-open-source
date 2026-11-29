@@ -1,0 +1,236 @@
+{
+  "version": "0.1.18",
+  "entries": [
+    {
+      "component": "screen build inputs",
+      "version": "0.1.18",
+      "path": "runtime-build.json",
+      "url": "app:Contents/Resources/runtime/screen/runtime-build.json",
+      "sha256": "f0c97ce5551c1722593bd6ca8c4ed1db9daf2eb0df277ef3c646ae59cc99d050"
+    },
+    {
+      "component": "webssh screen helper",
+      "version": "0.1.18",
+      "path": "scripts/build-screen-tools.mjs",
+      "url": "webssh:scripts/build-screen-tools.mjs",
+      "sha256": "3ff5f9f13215e0878783723db70409da4404cbc6523af5755d21da29ea68bb22"
+    },
+    {
+      "component": "FFmpeg build",
+      "version": "8.1.3",
+      "path": "scripts/build-voice-tools.mjs",
+      "url": "webssh:scripts/build-voice-tools.mjs",
+      "sha256": "631b89eb9f8d62f91a2176c2536e51fd967aecb1523cf3bb470012f8f6efd755"
+    },
+    {
+      "component": "webssh screen helper",
+      "version": "0.1.18",
+      "path": "tools/apps/profiles/seat.py",
+      "url": "webssh:tools/apps/profiles/seat.py",
+      "sha256": "c411e061c617db1746b887734e88ddbd267e7ef2d8381cb79bd4cab525fd9aca"
+    },
+    {
+      "component": "webssh screen helper",
+      "version": "0.1.18",
+      "path": "tools/screen/COPYING",
+      "url": "webssh:tools/screen/COPYING",
+      "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+    },
+    {
+      "component": "webssh screen helper",
+      "version": "0.1.18",
+      "path": "tools/screen/requirements.txt",
+      "url": "webssh:tools/screen/requirements.txt",
+      "sha256": "b9c8631de221fe90f29c656eb4e3aa82aff3f0d45ea5460b40750a6af1d46772"
+    },
+    {
+      "component": "webssh screen helper",
+      "version": "0.1.18",
+      "path": "tools/screen/screen.py",
+      "url": "webssh:tools/screen/screen.py",
+      "sha256": "3ec74cd6e71378065df2e9af1ed1e54f27e1ee748e3900105afee976af003e74"
+    },
+    {
+      "component": "keysymdef",
+      "version": "1.2.0",
+      "url": "https://files.pythonhosted.org/packages/42/d3/c3db0b92a0ff39c3e08f168cd382c24bf021d4a96fc89b47a3e55294f883/keysymdef-1.2.0-py2.py3-none-any.whl",
+      "sha256": "19a5c2263a861f3ff884a1f58e2b4f7efa319ffc9d11f9ba8e20129babc31a9e",
+      "path": "upstream/19a5c2263a861f3ff884a1f58e2b4f7efa319ffc9d11f9ba8e20129babc31a9e/keysymdef-1.2.0-py2.py3-none-any.whl"
+    },
+    {
+      "component": "numpy",
+      "version": "2.5.5",
+      "url": "https://files.pythonhosted.org/packages/4e/3a/8770c288c47f0b5c2a786d3c20e79f66fd245f2d42cd232d7cd5e00e83e5/numpy-2.5.5.tar.gz",
+      "sha256": "5cddc243c75114ba845f01b1f87aca1572dbf7b6c2d88636ed3e1d2bccd7f1bf",
+      "path": "upstream/5cddc243c75114ba845f01b1f87aca1572dbf7b6c2d88636ed3e1d2bccd7f1bf/numpy-2.5.5.tar.gz"
+    },
+    {
+      "component": "elkjs",
+      "version": "0.12.1",
+      "url": "https://github.com/eclipse-elk/elk/archive/refs/tags/v0.12.1.tar.gz",
+      "sha256": "676d9b5f2732b98dde5b49179bd61ded2be13d8e8382cd995e1a2fac53786144",
+      "path": "upstream/676d9b5f2732b98dde5b49179bd61ded2be13d8e8382cd995e1a2fac53786144/v0.12.1.tar.gz"
+    },
+    {
+      "component": "FFmpeg",
+      "version": "8.1.3",
+      "url": "https://ffmpeg.org/releases/ffmpeg-8.1.3.tar.xz",
+      "sha256": "7138d28c96d9d3e3af4ee3d8cad72741f8ffb40da90c1112235dea3ecd3178a3",
+      "path": "upstream/7138d28c96d9d3e3af4ee3d8cad72741f8ffb40da90c1112235dea3ecd3178a3/ffmpeg-8.1.3.tar.xz"
+    },
+    {
+      "component": "cryptography",
+      "version": "50.0.2",
+      "url": "https://files.pythonhosted.org/packages/9d/af/182eb91b0df3fe75c4d9f26fe70684569566745f6ba7e5c9c73a862c5252/cryptography-50.0.2.tar.gz",
+      "sha256": "7b46165bb56eb4704e2eaaf86f3c940d19154535d9b0ca7d6d590b04060e00d5",
+      "path": "upstream/7b46165bb56eb4704e2eaaf86f3c940d19154535d9b0ca7d6d590b04060e00d5/cryptography-50.0.2.tar.gz"
+    },
+    {
+      "component": "asyncvnc upstream build source",
+      "version": "1.3.0",
+      "url": "https://github.com/barneygale/asyncvnc/archive/0040c9bd94ac184cb1dac46f6312ecc5aedd4158.tar.gz",
+      "sha256": "7b95689d5d475ca12c54aa508cd50d83d8f153d4ce68ced597a99ac57542f488",
+      "path": "upstream/7b95689d5d475ca12c54aa508cd50d83d8f153d4ce68ced597a99ac57542f488/0040c9bd94ac184cb1dac46f6312ecc5aedd4158.tar.gz"
+    },
+    {
+      "component": "web-push",
+      "version": "3.6.7",
+      "url": "https://registry.npmjs.org/web-push/-/web-push-3.6.7.tgz",
+      "sha256": "85774fffee09f70bde084cebcebae20b3cf6f48239f61659e45aed9fd513463e",
+      "path": "upstream/85774fffee09f70bde084cebcebae20b3cf6f48239f61659e45aed9fd513463e/web-push-3.6.7.tgz"
+    },
+    {
+      "component": "keysymdef upstream build source",
+      "version": "1.2.0",
+      "url": "https://github.com/barneygale/keysymdef/archive/90d3a530b68d3a1355f61ae485826c8be1abd0e9.tar.gz",
+      "sha256": "aa17d0c58786de45e69a0570287d3dd9f8503350acec11dfdf867b978401219e",
+      "path": "upstream/aa17d0c58786de45e69a0570287d3dd9f8503350acec11dfdf867b978401219e/90d3a530b68d3a1355f61ae485826c8be1abd0e9.tar.gz"
+    },
+    {
+      "component": "elkjs",
+      "version": "0.12.1",
+      "url": "https://github.com/kieler/elkjs/archive/refs/tags/0.12.1.tar.gz",
+      "sha256": "ad67e150612467c8cfb13268829a66ffd9d04db1ab186b28a6357374d0414629",
+      "path": "upstream/ad67e150612467c8cfb13268829a66ffd9d04db1ab186b28a6357374d0414629/0.12.1.tar.gz"
+    },
+    {
+      "component": "Liberation Sans",
+      "version": "1.07.4",
+      "url": "https://src.fedoraproject.org/repo/pkgs/liberation-fonts/liberation-fonts-1.07.4.tar.gz/29e1482c6e568503138f7420597e635d/liberation-fonts-1.07.4.tar.gz",
+      "sha256": "ad98b7498dc2992f7f0868f79b65ce4a720a3acdb63ab3f1f1cb6881117a5406",
+      "path": "upstream/ad98b7498dc2992f7f0868f79b65ce4a720a3acdb63ab3f1f1cb6881117a5406/liberation-fonts-1.07.4.tar.gz"
+    },
+    {
+      "component": "pillow",
+      "version": "13.0.0",
+      "url": "https://files.pythonhosted.org/packages/ce/a4/9cc30690a394a8305e8be4c9036aa16d0dfddadd09079860b582f562496d/pillow-13.0.0.tar.gz",
+      "sha256": "cdcd1ba258178f7356d74170c9a81ba4eab6a5d55748bc402a5a2a6fe6be3510",
+      "path": "upstream/cdcd1ba258178f7356d74170c9a81ba4eab6a5d55748bc402a5a2a6fe6be3510/pillow-13.0.0.tar.gz"
+    },
+    {
+      "component": "cffi",
+      "version": "2.1.1",
+      "url": "https://files.pythonhosted.org/packages/9e/ef/008a1939e372c06329a3fce4279c02f328488f3526744906eeec3da7ad5f/cffi-2.1.1.tar.gz",
+      "sha256": "dd31f52ea1086513bb9df30f8fcee9b8918323ae067a3d5b78bc826a000712be",
+      "path": "upstream/dd31f52ea1086513bb9df30f8fcee9b8918323ae067a3d5b78bc826a000712be/cffi-2.1.1.tar.gz"
+    },
+    {
+      "component": "pycparser",
+      "version": "3.12",
+      "url": "https://files.pythonhosted.org/packages/cb/27/eeb9f307bf07060f3d9f9aa0fb8c15b01bdfded0a941e4b2719c7f94cacd/pycparser-3.12.tar.gz",
+      "sha256": "f03387877eab82ce01bbdfd0ba7252ee55a90b1c708d5129e2ce915475cf1db6",
+      "path": "upstream/f03387877eab82ce01bbdfd0ba7252ee55a90b1c708d5129e2ce915475cf1db6/pycparser-3.12.tar.gz"
+    },
+    {
+      "component": "asyncvnc",
+      "version": "1.3.0",
+      "url": "https://files.pythonhosted.org/packages/5b/55/e7c4483b8952bbe048a107d85a29f06a6336e302b79a2e0508d61d926e43/asyncvnc-1.3.0-py3-none-any.whl",
+      "sha256": "f4de4e858449325aefcf82a46b34befb34afdd811e20e7af9b0440192e496e74",
+      "path": "upstream/f4de4e858449325aefcf82a46b34befb34afdd811e20e7af9b0440192e496e74/asyncvnc-1.3.0-py3-none-any.whl"
+    },
+    {
+      "component": "FFmpeg build",
+      "version": "8.1.3",
+      "path": "voice-NOTICE.txt",
+      "url": "app:Contents/Resources/voice-NOTICE.txt",
+      "sha256": "68dfa27336fed61461350438693aef1215859ebbe7bac3a6d04ffe8fc6d682f6"
+    },
+    {
+      "component": "web-push",
+      "version": "3.6.7",
+      "path": "web-push/LICENSE",
+      "url": "https://registry.npmjs.org/web-push/-/web-push-3.6.7.tgz#package/LICENSE",
+      "sha256": "1fe5dbc03ffe518da23f1297de78ab5612532eddca93cca287a8dfaf4ad7ddce"
+    },
+    {
+      "component": "web-push",
+      "version": "3.6.7",
+      "path": "web-push/README.md",
+      "url": "https://registry.npmjs.org/web-push/-/web-push-3.6.7.tgz#package/README.md",
+      "sha256": "9eaa88c342d4aa0c18ad3d1106a77b5477c30a89d2f2e064fa735a897f34a5b0"
+    },
+    {
+      "component": "web-push",
+      "version": "3.6.7",
+      "path": "web-push/package.json",
+      "url": "https://registry.npmjs.org/web-push/-/web-push-3.6.7.tgz#package/package.json",
+      "sha256": "b979933af768f8b930b6d9dc74db9728fccd7a2c62e24160ec2874edf65bcafd"
+    },
+    {
+      "component": "web-push",
+      "version": "3.6.7",
+      "path": "web-push/src/cli.js",
+      "url": "https://registry.npmjs.org/web-push/-/web-push-3.6.7.tgz#package/src/cli.js",
+      "sha256": "8e3229a5f425a047203b47b2bfa07758a4c2db48409fa42c532c10197b46026a"
+    },
+    {
+      "component": "web-push",
+      "version": "3.6.7",
+      "path": "web-push/src/encryption-helper.js",
+      "url": "https://registry.npmjs.org/web-push/-/web-push-3.6.7.tgz#package/src/encryption-helper.js",
+      "sha256": "ab2db6043bbc1b2cbce97d84ae357b0390e463e724ca3431d70c1a77236c7d8d"
+    },
+    {
+      "component": "web-push",
+      "version": "3.6.7",
+      "path": "web-push/src/index.js",
+      "url": "https://registry.npmjs.org/web-push/-/web-push-3.6.7.tgz#package/src/index.js",
+      "sha256": "bcf84f1ab741b784fa99ad010761443b5b9267aeb44e2b57603e8a8e03fa56dc"
+    },
+    {
+      "component": "web-push",
+      "version": "3.6.7",
+      "path": "web-push/src/urlsafe-base64-helper.js",
+      "url": "https://registry.npmjs.org/web-push/-/web-push-3.6.7.tgz#package/src/urlsafe-base64-helper.js",
+      "sha256": "ae8648efb46ca8aa62ff1f3e307fb1fb7670733f0c01213e5a3033f695009eaf"
+    },
+    {
+      "component": "web-push",
+      "version": "3.6.7",
+      "path": "web-push/src/vapid-helper.js",
+      "url": "https://registry.npmjs.org/web-push/-/web-push-3.6.7.tgz#package/src/vapid-helper.js",
+      "sha256": "3c31f66b096265ff7bcf67ce8c7b1e03adf5e7e8714542ab927b0711b4c7cf3b"
+    },
+    {
+      "component": "web-push",
+      "version": "3.6.7",
+      "path": "web-push/src/web-push-constants.js",
+      "url": "https://registry.npmjs.org/web-push/-/web-push-3.6.7.tgz#package/src/web-push-constants.js",
+      "sha256": "e3c8476dee4ee969c25ce4ceadf283c463927f048db1e09e9956b17d684c58ae"
+    },
+    {
+      "component": "web-push",
+      "version": "3.6.7",
+      "path": "web-push/src/web-push-error.js",
+      "url": "https://registry.npmjs.org/web-push/-/web-push-3.6.7.tgz#package/src/web-push-error.js",
+      "sha256": "c97cd24b20b8ee6f577013a7fed89626cd674187eccecaf8d1e10c2bea43c68f"
+    },
+    {
+      "component": "web-push",
+      "version": "3.6.7",
+      "path": "web-push/src/web-push-lib.js",
+      "url": "https://registry.npmjs.org/web-push/-/web-push-3.6.7.tgz#package/src/web-push-lib.js",
+      "sha256": "4a724b5452b0c51143808cdfd4e58efd3876fc5728af152635b8fcb340bbbff3"
+    }
+  ]
+}
