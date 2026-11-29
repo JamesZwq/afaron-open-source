@@ -2,6 +2,7 @@ Afaron 0.1.18 · Open-source notices / 开源许可
 
 The screen helper at Contents/Resources/runtime/screen/screen.py is a separate program under GPL-3.0-or-later. Its own source files are in the app at Contents/Resources/runtime/screen/screen.py and Contents/Resources/runtime/apps/profiles/seat.py. Its complete corresponding source and the sources required by the other licences in this distribution are available at https://relay.wenqian.dev/v1/source/webssh-0.1.18-third-party-source.tar
 SHA-256 ec195a7a2340e0c34ee4d6c8ba487d7666bccc9118f2c860f5504db804ed5f64
+The same file, with the open-source code laid out to read, is on GitHub: https://github.com/JamesZwq/afaron-open-source/releases/tag/v0.1.18
 
 @anthropic-ai/sdk 1.12.0 — Apache-2.0
   app/node_modules

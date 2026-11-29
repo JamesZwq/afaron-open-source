@@ -11,7 +11,7 @@
 | `tools/screen/screen.py`、`tools/apps/profiles/seat.py` | 屏幕助手。在应用里的位置是 `Contents/Resources/runtime/screen/screen.py` 和 `Contents/Resources/runtime/apps/profiles/seat.py`。 | GPL-3.0-or-later（[`tools/screen/COPYING`](tools/screen/COPYING)） |
 | `scripts/build-screen-tools.mjs`、`runtime-build.json` | 屏幕助手的 Python 运行环境怎么构建，以及这次构建的全部输入。 | GPL-3.0-or-later |
 | `scripts/build-voice-tools.mjs`、`voice-NOTICE.txt` | 应用里的 FFmpeg 怎么从源代码构建，以及它的声明。 | FFmpeg：LGPL-2.1-or-later |
-| `web-push/` | web-push 3.6.7，原样随应用发布。 | MPL-2.0（[`web-push/LICENSE`](web-push/LICENSE)） |
+| `web-push/` | web-push，原样随应用发布。 | MPL-2.0（[`web-push/LICENSE`](web-push/LICENSE)） |
 | [`UPSTREAM.md`](UPSTREAM.md) | 这个版本用到的每个上游源码包，附来源和 SHA-256。 | 各自的许可证 |
 | [`NOTICES/THIRD-PARTY-LICENSES-0.1.18.txt`](NOTICES/THIRD-PARTY-LICENSES-0.1.18.txt) | 应用完整的开源许可声明。 | |
 | `manifest.json` | 源码包里每个文件的清单，附 SHA-256。 | |

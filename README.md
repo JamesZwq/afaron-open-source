@@ -11,7 +11,7 @@
 | `tools/screen/screen.py`, `tools/apps/profiles/seat.py` | The screen helper. In the app at `Contents/Resources/runtime/screen/screen.py` and `Contents/Resources/runtime/apps/profiles/seat.py`. | GPL-3.0-or-later ([`tools/screen/COPYING`](tools/screen/COPYING)) |
 | `scripts/build-screen-tools.mjs`, `runtime-build.json` | How the screen helper's Python runtime is built, and the exact inputs of that build. | GPL-3.0-or-later |
 | `scripts/build-voice-tools.mjs`, `voice-NOTICE.txt` | How the FFmpeg in the app is built from its source, and its notice. | FFmpeg: LGPL-2.1-or-later |
-| `web-push/` | web-push 3.6.7, as shipped. | MPL-2.0 ([`web-push/LICENSE`](web-push/LICENSE)) |
+| `web-push/` | web-push, as shipped. | MPL-2.0 ([`web-push/LICENSE`](web-push/LICENSE)) |
 | [`UPSTREAM.md`](UPSTREAM.md) | Every upstream source archive of this version, with its origin and SHA-256. | each its own |
 | [`NOTICES/THIRD-PARTY-LICENSES-0.1.18.txt`](NOTICES/THIRD-PARTY-LICENSES-0.1.18.txt) | The app's complete open-source notices. | |
 | `manifest.json` | The list of every file in the source bundle, with SHA-256. | |
