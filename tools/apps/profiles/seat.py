@@ -138,17 +138,24 @@ class Busy(Exception):
     code = 75
 
 
+# The lock's clock stops while the computer sleeps (macOS: CLOCK_UPTIME_RAW; Linux: CLOCK_MONOTONIC).
+LOCK_CLOCK = getattr(time, "CLOCK_UPTIME_RAW", time.CLOCK_MONOTONIC)
+# The clock Node's process.hrtime reads (libuv): mach_continuous_time on macOS, CLOCK_MONOTONIC on Linux.
+NODE_CLOCK = time.CLOCK_MONOTONIC_RAW if sys.platform == "darwin" else time.CLOCK_MONOTONIC
+
+
 class Seat:
     def __init__(self, config, target, session, *, clock=time.time, alive=alive, sleep=time.sleep, worker=None):
         self.folder = Path(config) / "seats"
-        self.computer = target or "This Mac"
+        self.computer = target or ("This Mac" if sys.platform == "darwin" else "This computer")
         self.file = self.folder / (("vm-" + quote(target, safe="") if target else "mac") + ".json")
         self.session = session
         self.clock, self.alive, self.sleep = clock, alive, sleep
-        self.elapsed = (lambda: time.clock_gettime(time.CLOCK_UPTIME_RAW)) if clock is time.time else clock
+        self.elapsed = (lambda: time.clock_gettime(LOCK_CLOCK)) if clock is time.time else clock
         # For the webssh server only (its Node clock, libuv's mach_continuous_time, also runs while the Mac
         # sleeps): the same moment on CLOCK_MONOTONIC_RAW, which is that clock. The lock itself uses elapsed.
-        self.continuous = (lambda: time.clock_gettime(time.CLOCK_MONOTONIC_RAW)) if clock is time.time else clock
+        # (On Linux libuv reads CLOCK_MONOTONIC, and the lock uses that one too.)
+        self.continuous = (lambda: time.clock_gettime(NODE_CLOCK)) if clock is time.time else clock
         self.worker = worker
 
     def read(self):

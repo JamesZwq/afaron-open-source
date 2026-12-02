@@ -13,8 +13,15 @@ moment it is needed, inside this process; it is never printed, logged or written
 Every action is noted (without any typed text) in ~/.config/webssh/screen-actions.log.
 
   screen.py shot [--zoom X Y W H]     save a screenshot (and print where); coordinates of the
-                                      other commands are in the pixels of the last screenshot
-  screen.py click X Y [--double] [--right]
+                                      other commands are in the pixels of the last screenshot. A zoom's
+                                      box is in the pixels of the last full screenshot
+  screen.py click X Y [--double] [--right] [--expect TEXT] [--zoom | --shot] [--unchecked]
+                                      after a zoom, --zoom or --shot says which picture X Y were
+                                      measured on (without it the click is refused); a point outside
+                                      that picture is refused. The click is refused when the screen
+                                      around the point has changed since that picture (something came
+                                      in front; --unchecked for a scripted run), and with --expect when
+                                      those words are not at the point (macOS text recognition)
   screen.py type "text"               type text (not for passwords)
   screen.py key Return | Escape | Tab | cmd+space | cmd+q …
   screen.py password [--enter]        type the stored Mac password into the focused field
@@ -43,6 +50,7 @@ import signal
 import http.cookies
 import shutil
 import time
+import io
 import urllib.error
 import urllib.request
 import asyncio
@@ -168,6 +176,21 @@ def screen_login() -> tuple[str | None, str]:
     return USER, mac_password()
 
 
+# Linux with no VNC server: the X11 screen itself (x11screen.py), its display named here by the server
+# (the desktop's own, or the virtual screen it started for the agents).
+X11_DISPLAY = "" if TARGET else os.environ.get("WEBSSH_SCREEN_X11", "")
+
+
+def open_screen():
+    """The one connection to the screen: VNC (a Mac's Screen Sharing, a VM, a Linux desktop's VNC), or X11 on Linux."""
+    if X11_DISPLAY:
+        import x11screen
+
+        return x11screen.connect(X11_DISPLAY)
+    who, secret = screen_login()
+    return asyncvnc.connect(HOST, PORT, who, secret)
+
+
 # A new connection to Screen Sharing takes the keyboard away from whatever had it (seen 2026-11-25 on macOS 26.5: a
 # dialog's field was typed into by a helper that was already running, and got nothing, or the last two letters, from
 # one that had just connected; a click on the field first, and all of it arrived). So what types something secret
@@ -289,6 +312,205 @@ def last_scale(state: dict | None = None, frame=LAST) -> tuple[float, int, int]:
         sys.exit("Take a screenshot first (screen.py shot): coordinates are in its pixels.")
 
 
+def records(frame) -> tuple[Path, Path, Path]:
+    """This caller's record of its last full screenshot, and where its own copies of the last shot and zoom are kept
+    (shot.png and zoom.png are the helper's, shared with whoever looks next)."""
+    base = frame if frame is not None else LAST
+    return (base.with_name(base.stem + "-shot.json"), base.with_name(base.stem + "-shot.png"),
+            base.with_name(base.stem + "-zoom.png"))
+
+
+def measured_on(args, frame) -> dict:
+    """The picture this command's coordinates were measured on. After a zoom the caller says which one (--zoom or
+    --shot): on 2 Dec 2026 coordinates measured on the full screenshot were taken in a zoom's pixels, and the click
+    landed somewhere else entirely."""
+    last = last_shot(frame)
+    if last.get("kind") not in ("shot", "zoom"):
+        sys.exit("screen: nothing done: take a new screenshot first (screen.py shot); the last one was taken by an "
+                 "older version of this tool")
+    if getattr(args, "in_zoom", False):
+        if last["kind"] != "zoom":
+            sys.exit("screen: nothing done: --zoom, but the last picture is a full screenshot (shot.png)")
+        return last
+    if last["kind"] == "shot":
+        return last
+    if getattr(args, "in_shot", False):
+        try:
+            return json.loads(records(frame)[0].read_text())
+        except (OSError, ValueError):
+            sys.exit("screen: nothing done: no full screenshot yet; take one (screen.py shot)")
+    w, h = last.get("size", ("?", "?"))
+    sys.exit(f"screen: nothing done: the last picture is a zoom (zoom.png, {w}x{h}). Say which picture these "
+             "coordinates were measured on: --zoom for the zoom, --shot for the last full screenshot (shot.png)")
+
+
+def on_screen(state: dict, x: float, y: float) -> tuple[int, int]:
+    """A point of the picture `state` describes, in screen pixels; a point outside that picture is refused."""
+    w, h = state.get("size", (0, 0))
+    if not (0 <= x < w and 0 <= y < h):
+        which = "zoom" if state.get("kind") == "zoom" else "screenshot"
+        sys.exit(f"screen: nothing done: {x},{y} is outside the {which} it was measured on ({w}x{h})")
+    scale, ox, oy = last_scale(state)
+    return int(ox + x * scale), int(oy + y * scale)
+
+
+# The area around a click compared with the picture it was measured on (in that picture's pixels, each way), the
+# difference a pixel may show and still count as the same (compressed frames differ a little), and the share of
+# the area that may differ (a caret, a spinner).
+SAME_RADIUS, SAME_LEVEL, SAME_SHARE = 24, 48, 0.25
+# Around a click, how far the words of --expect are looked for, and how far from the point they may stand (screen
+# pixels): a button's label is near its middle, a link's words are where it is clicked.
+READ_BOX, READ_NEAR = (900, 260), 60
+
+
+def look(box: tuple[int, int, int, int]):
+    """The screen as it is now, in a box of screen pixels: (the box as the helper clipped it, an RGB image)."""
+    import base64
+    reply = call({"op": "look", "box": list(box)})
+    x0, y0, x1, y1 = reply["box"]
+    return (x0, y0, x1, y1), Image.frombytes("RGB", (x1 - x0, y1 - y0), base64.b64decode(reply["rgb"]))
+
+
+def unchanged(state: dict, x: float, y: float, now, now_box) -> str | None:
+    """Why the screen around (x, y) no longer looks as in the picture it was measured on, or None when it does."""
+    import numpy
+    try:
+        picture = Image.open(state["picture"]).convert("RGB")
+    except (KeyError, OSError):
+        return "the picture it was measured on is gone; take a new screenshot"
+    scale, ox, oy = last_scale(state)
+    box = (max(0, round(x) - SAME_RADIUS), max(0, round(y) - SAME_RADIUS),
+           min(picture.width, round(x) + SAME_RADIUS), min(picture.height, round(y) + SAME_RADIUS))
+    then = picture.crop(box)
+    sx0, sy0, sx1, sy1 = (round(ox + box[0] * scale), round(oy + box[1] * scale),
+                          round(ox + box[2] * scale), round(oy + box[3] * scale))
+    part = now.crop((sx0 - now_box[0], sy0 - now_box[1], sx1 - now_box[0], sy1 - now_box[1]))
+    if part.size != then.size:
+        part = part.resize(then.size, Image.LANCZOS)
+    differs = (numpy.abs(numpy.asarray(part, dtype="int16") - numpy.asarray(then, dtype="int16")).max(axis=2) > SAME_LEVEL)
+    share = float(differs.mean())
+    if share > SAME_SHARE:
+        return f"{round(share * 100)}% of the area around the point looks different from the picture"
+    return None
+
+
+def tesseract_lines(image: str) -> str:
+    """Linux: the lines of text Tesseract finds in an image, in screen-ocr's JSON ([{"text", "x", "y", "w", "h"}])."""
+    done = subprocess.run([shutil.which("tesseract") or "tesseract", image, "-", "-l", tesseract_languages(), "tsv"],
+                          capture_output=True, text=True, timeout=60)
+    if done.returncode != 0:
+        raise RuntimeError(done.stderr.strip() or f"exit {done.returncode}")
+    lines: dict = {}
+    for row in done.stdout.splitlines()[1:]:
+        cols = row.split("\t")
+        if len(cols) < 12 or not cols[11].strip() or cols[0] != "5":
+            continue
+        x, y, w, h = (int(cols[i]) for i in (6, 7, 8, 9))
+        key = (cols[1], cols[2], cols[3], cols[4])
+        line = lines.setdefault(key, {"text": [], "x": x, "y": y, "r": x + w, "b": y + h})
+        line["text"].append(cols[11])
+        line["x"], line["y"] = min(line["x"], x), min(line["y"], y)
+        line["r"], line["b"] = max(line["r"], x + w), max(line["b"], y + h)
+    return json.dumps([{"text": " ".join(l["text"]), "x": l["x"], "y": l["y"], "w": l["r"] - l["x"], "h": l["b"] - l["y"]} for l in lines.values()])
+
+
+def tesseract_languages() -> str:
+    """English, and Simplified Chinese when its data is installed (as screen-ocr reads both)."""
+    try:
+        have = subprocess.run([shutil.which("tesseract") or "tesseract", "--list-langs"], capture_output=True, text=True, timeout=10).stdout.split()
+    except OSError:
+        have = []
+    return "+".join(lang for lang in ("eng", "chi_sim") if lang in have) or "eng"
+
+
+def reader() -> Path | None:
+    """The text-recognition helper (ocr.swift): built next to this script for the Mac app, or built here once from
+    its source where the Mac has Apple's command line tools. None when neither is possible. (On Linux: Tesseract,
+    when it is installed: read_near calls it itself.)"""
+    if sys.platform != "darwin":
+        found = shutil.which("tesseract")
+        return Path(found) if found else None
+    beside = Path(__file__).with_name("screen-ocr")
+    if beside.is_file() and os.access(beside, os.X_OK):
+        return beside
+    source = Path(__file__).with_name("ocr.swift")
+    if not source.is_file():
+        return None
+    built = CONFIG_DIR / "screen" / "bin" / ("screen-ocr-" + hashlib.sha256(source.read_bytes()).hexdigest()[:16])
+    if built.is_file():
+        return built
+    # (Asking xcrun without the command line tools installed would put macOS's offer to install them on screen.)
+    if subprocess.run(["/usr/bin/xcode-select", "-p"], capture_output=True).returncode != 0:
+        return None
+    built.parent.mkdir(parents=True, exist_ok=True)
+    temp = built.with_suffix(".building")
+    made = subprocess.run(["/usr/bin/xcrun", "swiftc", "-O", str(source), "-o", str(temp)], capture_output=True, timeout=300)
+    if made.returncode != 0 or not temp.is_file():
+        return None
+    os.replace(temp, built)
+    return built
+
+
+def read_near(text: str, sx: int, sy: int, now, now_box) -> str | None:
+    """Why the words `text` are not at screen point (sx, sy), or None when they are."""
+    import re
+    program = reader()
+    if program is None:
+        if sys.platform != "darwin":
+            return "text recognition is not available on this computer: install Tesseract (sudo apt install tesseract-ocr), or click without --expect"
+        return "text recognition is not available on this Mac (no screen-ocr helper, and it cannot be built here)"
+    with tempfile.NamedTemporaryFile(dir=STATE_DIR, suffix=".png", delete=False) as temp:
+        now.save(temp, format="PNG")
+    try:
+        if sys.platform != "darwin":
+            try:
+                done = subprocess.CompletedProcess([], 0, tesseract_lines(temp.name), "")
+            except (RuntimeError, OSError, subprocess.TimeoutExpired) as err:
+                done = subprocess.CompletedProcess([], 1, "", str(err))
+        else:
+            done = subprocess.run([str(program), temp.name], capture_output=True, text=True, timeout=60)
+    finally:
+        os.unlink(temp.name)
+    if done.returncode != 0:
+        return "text recognition failed: " + (done.stderr.strip() or f"exit {done.returncode}")
+    flat = lambda words: re.sub(r"\s+", "", words).casefold()
+    want = flat(text)
+    seen = []
+    for line in json.loads(done.stdout or "[]"):
+        x0, y0 = now_box[0] + line["x"], now_box[1] + line["y"]
+        dx = max(x0 - sx, 0, sx - (x0 + line["w"]))
+        dy = max(y0 - sy, 0, sy - (y0 + line["h"]))
+        distance = math.hypot(dx, dy)
+        if want and want in flat(line["text"]) and distance <= READ_NEAR:
+            return None
+        seen.append((distance, line["text"]))
+    near = " · ".join(f"“{words}”" for _, words in sorted(seen)[:4])
+    return f"“{text}” is not at that point" + (f"; nearest: {near}" if near else "; no words found near it")
+
+
+def before_click(args, state: dict, x: float, y: float, sx: int, sy: int) -> None:
+    """Refuse a click whose target is not what the caller saw (or, with --expect, not the words it means)."""
+    if getattr(args, "unchecked", False) and not getattr(args, "expect", None):
+        return
+    half = (READ_BOX[0] // 2, READ_BOX[1] // 2) if getattr(args, "expect", None) else (SAME_RADIUS * 4, SAME_RADIUS * 4)
+    now_box, now = look((sx - half[0], sy - half[1], sx + half[0], sy + half[1]))
+    problems = []
+    if not getattr(args, "unchecked", False):
+        changed = unchanged(state, x, y, now, now_box)
+        if changed:
+            problems.append(f"the screen there has changed since the picture ({changed}): something may have come "
+                            "in front, or the page moved")
+    if getattr(args, "expect", None):
+        missing = read_near(args.expect, sx, sy, now, now_box)
+        if missing:
+            problems.append(missing)
+    if problems:
+        note(f"click at screen {sx},{sy} refused: " + "; ".join(problems))
+        sys.exit("screen: nothing done: " + "; ".join(problems) + ". Take a new screenshot and measure again"
+                 + ("" if getattr(args, "unchecked", False) else " (a scripted run whose screen changes on purpose "
+                    "can pass --unchecked)") + ".")
+
+
 def keys_of(spec: str) -> list[str]:
     """"cmd+space" -> ["Super_L", "space"]; other names are X keysyms ("F5", "Page_Down")."""
     names = []
@@ -315,6 +537,20 @@ WEBSSH = os.environ.get("WEBSSH_URL", "http://127.0.0.1:8722")
 ROOT = HOME / "webssh"
 
 
+def accepted_by(server_port: int, client_port: int) -> int | None:
+    """Linux: who accepted this connection (the server's end of it, from the kernel's table). Another user of the
+    computer could hold the port while webssh is down: what this tool sends goes only to its own user's server."""
+    try:
+        lines = Path("/proc/net/tcp").read_text().splitlines()[1:]
+    except OSError:
+        return None
+    for line in lines:
+        f = line.split()
+        if len(f) >= 10 and f[1] == f"0100007F:{server_port:04X}" and f[2] == f"0100007F:{client_port:04X}" and f[3] == "01":
+            return int(f[7])
+    return None
+
+
 def webssh_request(method: str, path: str, body=None, cookie: str = "", timeout: float = 70, capability: str = ""):
     data = json.dumps(body).encode() if body is not None else None
     headers = {"Origin": WEBSSH, "Content-Type": "application/json"}
@@ -322,6 +558,25 @@ def webssh_request(method: str, path: str, body=None, cookie: str = "", timeout:
         headers["Cookie"] = cookie
     if capability:
         headers["X-Webssh-Secret-Capability"] = capability
+    if sys.platform.startswith("linux"):
+        # (Imported under names of their own: an `import urllib…` here would make `urllib` local to the whole function.)
+        from http.client import HTTPConnection
+        from urllib.parse import urlparse
+
+        url = urlparse(WEBSSH)
+        conn = HTTPConnection(url.hostname, url.port, timeout=timeout)
+        try:
+            conn.connect()
+            if accepted_by(url.port, conn.sock.getsockname()[1]) != os.getuid():
+                raise RuntimeError(f"another user's program answers on 127.0.0.1:{url.port}, not your Afaron; nothing was sent to it")
+            conn.request(method, path, body=data, headers=headers)
+            res = conn.getresponse()
+            payload = res.read()
+            if res.status >= 400:
+                raise urllib.error.HTTPError(WEBSSH + path, res.status, res.reason, res.headers, io.BytesIO(payload))
+            return json.loads(payload or b"{}"), res.headers
+        finally:
+            conn.close()
     req = urllib.request.Request(WEBSSH + path, data=data, headers=headers, method=method)
     with urllib.request.urlopen(req, timeout=timeout) as res:
         return json.loads(res.read() or b"{}"), res.headers
@@ -377,7 +632,8 @@ def screen_box(x: float, y: float, w: float, h: float, sw: int, sh: int) -> tupl
 
 def verify(args, frame=LAST) -> bool:
     note("reading the last screenshot's coordinates for a human check")
-    state = last_shot(frame)
+    state = measured_on(args, frame)
+    on_screen(state, args.x, args.y)
     scale, ox, oy = last_scale(state)
     sw, sh = state.get("screen", (0, 0))
     if sw <= 0 or sh <= 0:
@@ -458,8 +714,7 @@ async def serve() -> None:
             size -= state.pop("frame").nbytes
             del clients[name]
 
-    who, secret = screen_login()
-    async with asyncvnc.connect(HOST, PORT, who, secret) as client:
+    async with open_screen() as client:
         changes = 0
         last_change = loop.time()
         changed = asyncio.Condition()
@@ -732,8 +987,7 @@ async def daemon() -> None:
     STATE_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
     SOCK.unlink(missing_ok=True)
     loop = asyncio.get_running_loop()
-    who, secret = screen_login()
-    async with asyncvnc.connect(HOST, PORT, who, secret) as client:
+    async with open_screen() as client:
         last_update = loop.time()
         last_command = loop.time()
         got_frame = asyncio.Event()
@@ -872,6 +1126,15 @@ async def daemon() -> None:
                 return {"error": f"nothing was typed: {CLICK_FIRST}"}
             if op in ("move", "click", "drag", "scroll", "key", "type", "password", "typed"):
                 await alive()
+            if op in ("move", "click", "drag"):
+                # A point past the screen's edge is not clamped onto it: the edge itself does things (an auto-hidden
+                # Dock comes up, a hot corner fires). On 2 Dec 2026 three clicks at y 2022-2058 of a 1964-high
+                # screen raised the hidden Dock and brought a Chrome window to the front.
+                width, height = client.video.width, client.video.height
+                points = [(command.get("x"), command.get("y"))] + ([(command.get("x2"), command.get("y2"))] if op == "drag" else [])
+                for x, y in points:
+                    if width and height and not (0 <= int(x) < width and 0 <= int(y) < height):
+                        return {"error": f"nothing done: {int(x)},{int(y)} is outside the screen ({width}x{height}). Coordinates are in the pixels of the last shot or zoom; take a new shot and measure again"}
             if op == "stay":
                 # Nothing to do: a command that waits for its owner (ask) says so now and then, and this helper
                 # (which ends after two minutes without a command) stays, with the keyboard where a click put it.
@@ -880,6 +1143,20 @@ async def daemon() -> None:
                 await current()
                 await settled()
                 return save_shot(client.video.as_rgba(), command.get("zoom"), command.get("base"), command.get("observing", False))
+            if op == "look":
+                # The screen as it is now, in one box of screen pixels (RGB, row by row): what a click is about to
+                # hit, to compare with the picture its coordinates were measured on and to read its words.
+                await current()
+                await settled()
+                pixels = client.video.as_rgba()
+                height, width = pixels.shape[:2]
+                x0, y0, x1, y1 = (int(v) for v in command["box"])
+                x0, y0, x1, y1 = max(0, x0), max(0, y0), min(width, x1), min(height, y1)
+                if x1 <= x0 or y1 <= y0:
+                    return {"error": "nothing to look at: the box is outside the screen"}
+                import base64
+                crop = pixels[y0:y1, x0:x1, :3].copy()
+                return {"box": [x0, y0, x1, y1], "rgb": base64.b64encode(crop.tobytes()).decode()}
             if op == "move":
                 await glide(int(command["x"]), int(command["y"]), float(command.get("seconds", 0)))
                 return {"ok": True}
@@ -1230,12 +1507,27 @@ def main() -> None:
     p.add_argument("--label", default="A human check (CAPTCHA) on the Mac's screen")
     p.add_argument("--detail", default="")
     p.add_argument("--margin", type=float, help="margin on each side, in screen pixels")
-    for action in ("click", "key", "type", "password", "ask", "drag", "scroll", "move", "verify"):
+    # Linux: start a program with its windows on this screen (the desktop's, or the virtual one).
+    p = sub.add_parser("open")
+    p.add_argument("program", nargs=argparse.REMAINDER)
+    for action in ("click", "key", "type", "password", "ask", "drag", "scroll", "move", "verify", "open"):
         sub.choices[action].add_argument("--wait", type=float, default=90, metavar="SECONDS")
+    for action in ("click", "drag", "move", "verify"):
+        which = sub.choices[action].add_mutually_exclusive_group()
+        which.add_argument("--zoom", dest="in_zoom", action="store_true", help="the coordinates are in the last zoom's pixels")
+        which.add_argument("--shot", dest="in_shot", action="store_true", help="the coordinates are in the last full screenshot's pixels")
+    for action in ("click", "drag"):
+        sub.choices[action].add_argument("--expect", metavar="TEXT", help="click only if these words are at the point (macOS text recognition)")
+        sub.choices[action].add_argument("--unchecked", action="store_true", help="do not compare the point with the picture (a scripted run whose screen changes on purpose)")
     sub.add_parser("wait").add_argument("--minutes", type=float, default=10)
     sub.add_parser("done")
     sub.add_parser("seat")
     args = parser.parse_args()
+    if args.command == "password" and sys.platform != "darwin":
+        sys.exit("password types a Mac's login password into macOS's own dialogs; there is no such thing here. "
+                 "Never type this computer's account password (sudo, a keyring, a login screen): tell the user what needs it.")
+    if args.command == "open" and (not X11_DISPLAY or not args.program):
+        sys.exit("open starts a program on this computer's X11 screen (Linux); give the program: open firefox https://…")
     if hasattr(args, "wait") and (not math.isfinite(args.wait) or args.wait < 0):
         parser.error("--wait needs a non-negative number of seconds")
 
@@ -1291,6 +1583,14 @@ def main() -> None:
 
 
 def run(args, frame=LAST, observing=False, seat=None) -> None:
+    if args.command == "open":
+        # (Its window takes the keyboard: only while this agent holds the screen, as for a click.)
+        env = {**os.environ, "DISPLAY": X11_DISPLAY}
+        started = subprocess.Popen(args.program, env=env, cwd=str(HOME), stdin=subprocess.DEVNULL,
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        note(f"open {Path(args.program[0]).name}")
+        print(f"started {Path(args.program[0]).name} on the screen {X11_DISPLAY} (pid {started.pid}); take a shot to see its window")
+        return
     if args.command == "check":
         check()
     elif args.command == "serve":
@@ -1304,28 +1604,47 @@ def run(args, frame=LAST, observing=False, seat=None) -> None:
     elif args.command == "verify":
         sys.exit(0 if verify(args, frame) else 1)
     elif args.command == "shot":
-        reply = call({"op": "shot", "zoom": args.zoom, "base": last_shot(frame) if args.zoom and frame is not None else None, "observing": observing})
-        if "coords" in reply and frame is not None:
-            with tempfile.NamedTemporaryFile(dir=STATE_DIR, mode="w", delete=False) as temp:
-                json.dump(reply["coords"], temp)
-            os.replace(temp.name, frame)
+        base = None
+        if args.zoom:
+            # A zoom's box is measured on the last full screenshot, whatever was looked at since.
+            try:
+                base = json.loads(records(frame)[0].read_text())
+            except (OSError, ValueError):
+                sys.exit("screen: take a full screenshot first (screen.py shot): a zoom's box is in its pixels")
+            zx, zy, zw, zh = args.zoom
+            sw, sh = base.get("size", (0, 0))
+            if zw <= 0 or zh <= 0 or zx < 0 or zy < 0 or zx + zw > sw or zy + zh > sh:
+                sys.exit(f"screen: nothing done: the box {zx},{zy} {zw}x{zh} is not inside the last full screenshot ({sw}x{sh})")
+        reply = call({"op": "shot", "zoom": args.zoom, "base": base, "observing": observing})
+        if "coords" in reply:
+            shot_record, shot_copy, zoom_copy = records(frame)
+            state = dict(reply["coords"], kind="zoom" if args.zoom else "shot", size=reply["size"])
+            # (This caller's own copy of what it saw: a click is compared with it, and shot.png is shared.)
+            copy = zoom_copy if args.zoom else shot_copy
+            shutil.copyfile(reply["path"], copy)
+            state["picture"] = str(copy)
+            for target in ([frame or LAST] if args.zoom else [frame or LAST, shot_record]):
+                with tempfile.NamedTemporaryFile(dir=STATE_DIR, mode="w", delete=False) as temp:
+                    json.dump(state, temp)
+                os.replace(temp.name, target)
         print(f"{reply['path']}  ({reply['size'][0]}x{reply['size'][1]}; screen {reply['screen'][0]}x{reply['screen'][1]})")
     elif args.command == "click":
-        scale, ox, oy = last_scale(frame=frame)
-        sx, sy = int(ox + args.x * scale), int(oy + args.y * scale)
+        state = measured_on(args, frame)
+        sx, sy = on_screen(state, args.x, args.y)
+        before_click(args, state, args.x, args.y, sx, sy)
         call({"op": "click", "x": sx, "y": sy, "double": args.double, "right": args.right, "glide": args.glide})
         print(f"clicked at screen {sx},{sy}")
     elif args.command == "move":
-        scale, ox, oy = last_scale(frame=frame)
-        call({"op": "move", "x": int(ox + args.x * scale), "y": int(oy + args.y * scale), "seconds": args.seconds})
+        sx, sy = on_screen(measured_on(args, frame), args.x, args.y)
+        call({"op": "move", "x": sx, "y": sy, "seconds": args.seconds})
         print("moved")
     elif args.command == "scroll":
         call({"op": "scroll", "lines": args.lines}, again=False)
         print(f"scrolled {args.lines} wheel ticks")
     elif args.command == "drag":
-        scale, ox, oy = last_scale(frame=frame)
-        at = lambda x, y: (int(ox + x * scale), int(oy + y * scale))
-        (sx, sy), (ex, ey) = at(args.x, args.y), at(args.x2, args.y2)
+        state = measured_on(args, frame)
+        (sx, sy), (ex, ey) = on_screen(state, args.x, args.y), on_screen(state, args.x2, args.y2)
+        before_click(args, state, args.x, args.y, sx, sy)
         call({"op": "drag", "x": sx, "y": sy, "x2": ex, "y2": ey, "seconds": args.seconds})
         print(f"dragged from screen {sx},{sy} to {ex},{ey}")
     elif args.command == "record":

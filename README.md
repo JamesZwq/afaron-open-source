@@ -4,21 +4,21 @@
 
 [中文说明](README.zh-CN.md)
 
-## What is here (Afaron 0.1.18)
+## What is here (Afaron 0.1.19)
 
 | Path | What | Licence |
 | --- | --- | --- |
-| `tools/screen/screen.py`, `tools/apps/profiles/seat.py` | The screen helper. In the app at `Contents/Resources/runtime/screen/screen.py` and `Contents/Resources/runtime/apps/profiles/seat.py`. | GPL-3.0-or-later ([`tools/screen/COPYING`](tools/screen/COPYING)) |
+| `tools/screen/screen.py`, `tools/screen/ocr.swift`, `tools/apps/profiles/seat.py` | The screen helper and its text recognition. In the app at `Contents/Resources/runtime/screen/screen.py`, `…/screen/screen-ocr` (built from `ocr.swift`) and `Contents/Resources/runtime/apps/profiles/seat.py`. | GPL-3.0-or-later ([`tools/screen/COPYING`](tools/screen/COPYING)) |
 | `scripts/build-screen-tools.mjs`, `runtime-build.json` | How the screen helper's Python runtime is built, and the exact inputs of that build. | GPL-3.0-or-later |
 | `scripts/build-voice-tools.mjs`, `voice-NOTICE.txt` | How the FFmpeg in the app is built from its source, and its notice. | FFmpeg: LGPL-2.1-or-later |
 | `web-push/` | web-push, as shipped. | MPL-2.0 ([`web-push/LICENSE`](web-push/LICENSE)) |
 | [`UPSTREAM.md`](UPSTREAM.md) | Every upstream source archive of this version, with its origin and SHA-256. | each its own |
-| [`NOTICES/THIRD-PARTY-LICENSES-0.1.18.txt`](NOTICES/THIRD-PARTY-LICENSES-0.1.18.txt) | The app's complete open-source notices. | |
+| [`NOTICES/THIRD-PARTY-LICENSES-0.1.19.txt`](NOTICES/THIRD-PARTY-LICENSES-0.1.19.txt) | The app's complete open-source notices. | |
 | `manifest.json` | The list of every file in the source bundle, with SHA-256. | |
 
 ## The complete corresponding source
 
-The [v0.1.18 release](https://github.com/JamesZwq/afaron-open-source/releases/tag/v0.1.18) has one file, `webssh-0.1.18-third-party-source.tar` (SHA-256 `ec195a7a2340e0c34ee4d6c8ba487d7666bccc9118f2c860f5504db804ed5f64`): these files together with the upstream archives listed in `UPSTREAM.md`. It is the file the app's own notices name, and the same file is also served at https://relay.wenqian.dev/v1/source/webssh-0.1.18-third-party-source.tar.
+The [v0.1.19 release](https://github.com/JamesZwq/afaron-open-source/releases/tag/v0.1.19) has one file, `webssh-0.1.19-third-party-source.tar` (SHA-256 `ff2780304ffe261f4a608f42050518c9d13b36fb73f1ecd7735358acbc73667b`): these files together with the upstream archives listed in `UPSTREAM.md`. It is the file the app's own notices name, and the same file is also served at https://relay.wenqian.dev/v1/source/webssh-0.1.19-third-party-source.tar.
 
 "webssh" is Afaron's earlier name; file names keep it so that existing installs and links go on working.
 

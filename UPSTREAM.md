@@ -1,6 +1,6 @@
-# Upstream sources in the 0.1.18 bundle
+# Upstream sources in the 0.1.19 bundle
 
-The archive attached to the [v0.1.18 release](https://github.com/JamesZwq/afaron-open-source/releases/tag/v0.1.18) holds each of these files unchanged, under `upstream/<sha256>/`. Each one can also be fetched from its origin and checked against the SHA-256.
+The archive attached to the [v0.1.19 release](https://github.com/JamesZwq/afaron-open-source/releases/tag/v0.1.19) holds each of these files unchanged, under `upstream/<sha256>/`. Each one can also be fetched from its origin and checked against the SHA-256.
 
 | Component | Version | File | Origin | SHA-256 |
 | --- | --- | --- | --- | --- |
