@@ -4,7 +4,7 @@
 
 [中文说明](README.zh-CN.md)
 
-## What is here (Afaron 0.1.19)
+## What is here (Afaron 0.1.20)
 
 | Path | What | Licence |
 | --- | --- | --- |
@@ -13,12 +13,12 @@
 | `scripts/build-voice-tools.mjs`, `voice-NOTICE.txt` | How the FFmpeg in the app is built from its source, and its notice. | FFmpeg: LGPL-2.1-or-later |
 | `web-push/` | web-push, as shipped. | MPL-2.0 ([`web-push/LICENSE`](web-push/LICENSE)) |
 | [`UPSTREAM.md`](UPSTREAM.md) | Every upstream source archive of this version, with its origin and SHA-256. | each its own |
-| [`NOTICES/THIRD-PARTY-LICENSES-0.1.19.txt`](NOTICES/THIRD-PARTY-LICENSES-0.1.19.txt) | The app's complete open-source notices. | |
+| [`NOTICES/THIRD-PARTY-LICENSES-0.1.20.txt`](NOTICES/THIRD-PARTY-LICENSES-0.1.20.txt) | The app's complete open-source notices. | |
 | `manifest.json` | The list of every file in the source bundle, with SHA-256. | |
 
 ## The complete corresponding source
 
-The [v0.1.19 release](https://github.com/JamesZwq/afaron-open-source/releases/tag/v0.1.19) has one file, `webssh-0.1.19-third-party-source.tar` (SHA-256 `ff2780304ffe261f4a608f42050518c9d13b36fb73f1ecd7735358acbc73667b`): these files together with the upstream archives listed in `UPSTREAM.md`. It is the file the app's own notices name, and the same file is also served at https://relay.wenqian.dev/v1/source/webssh-0.1.19-third-party-source.tar.
+The [v0.1.20 release](https://github.com/JamesZwq/afaron-open-source/releases/tag/v0.1.20) has one file, `webssh-0.1.20-third-party-source.tar` (SHA-256 `92b10270e7c7405c161d03c8a2326d62c76bb63a2240602007ec8646dd71ef6e`): these files together with the upstream archives listed in `UPSTREAM.md`. It is the file the app's own notices name, and the same file is also served at https://relay.wenqian.dev/v1/source/webssh-0.1.20-third-party-source.tar.
 
 "webssh" is Afaron's earlier name; file names keep it so that existing installs and links go on working.
 

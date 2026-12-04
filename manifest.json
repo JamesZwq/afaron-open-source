@@ -1,16 +1,16 @@
 {
-  "version": "0.1.19",
+  "version": "0.1.20",
   "entries": [
     {
       "component": "screen build inputs",
-      "version": "0.1.19",
+      "version": "0.1.20",
       "path": "runtime-build.json",
       "url": "app:Contents/Resources/runtime/screen/runtime-build.json",
-      "sha256": "a10fab818059432bdac4dc8b4964fa417da6dcaec96f5ec4ea753fea7f05844f"
+      "sha256": "6728852205c8851de870f855f95bd3d32c3aa21d90090b2a7ead5967605e0020"
     },
     {
       "component": "webssh screen helper",
-      "version": "0.1.19",
+      "version": "0.1.20",
       "path": "scripts/build-screen-tools.mjs",
       "url": "webssh:scripts/build-screen-tools.mjs",
       "sha256": "3ff5f9f13215e0878783723db70409da4404cbc6523af5755d21da29ea68bb22"
@@ -24,38 +24,38 @@
     },
     {
       "component": "webssh screen helper",
-      "version": "0.1.19",
+      "version": "0.1.20",
       "path": "tools/apps/profiles/seat.py",
       "url": "webssh:tools/apps/profiles/seat.py",
       "sha256": "8cf6721c57384d38986ae912741c121bf5c439c8c7c957ec31b97acf025b6f05"
     },
     {
       "component": "webssh screen helper",
-      "version": "0.1.19",
+      "version": "0.1.20",
       "path": "tools/screen/COPYING",
       "url": "webssh:tools/screen/COPYING",
       "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
     },
     {
       "component": "webssh screen helper",
-      "version": "0.1.19",
+      "version": "0.1.20",
       "path": "tools/screen/ocr.swift",
       "url": "webssh:tools/screen/ocr.swift",
       "sha256": "253cc66242bd4716d7d9a2a2daf73f592b0371ea87442a041f5d96a0ec02fb28"
     },
     {
       "component": "webssh screen helper",
-      "version": "0.1.19",
+      "version": "0.1.20",
       "path": "tools/screen/requirements.txt",
       "url": "webssh:tools/screen/requirements.txt",
       "sha256": "b9c8631de221fe90f29c656eb4e3aa82aff3f0d45ea5460b40750a6af1d46772"
     },
     {
       "component": "webssh screen helper",
-      "version": "0.1.19",
+      "version": "0.1.20",
       "path": "tools/screen/screen.py",
       "url": "webssh:tools/screen/screen.py",
-      "sha256": "34da0f5f21823a5bbc6f624cac49043fac284eaef4aa4b17df041ea28f96b1b5"
+      "sha256": "c3a45713684563ba24bf1139862479c2cfac4e6d9785f0916cb6ce11d4deca25"
     },
     {
       "component": "keysymdef",

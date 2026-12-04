@@ -58,6 +58,7 @@ import datetime
 import json
 import math
 import os
+import re
 import subprocess
 import tempfile
 import sys
@@ -213,48 +214,135 @@ const SYSTEM = {
   'com.apple.LocalAuthentication.UIAgent': ['/System/Library/Frameworks/LocalAuthentication.framework/Support/coreautha.bundle/Contents/MacOS/coreautha', -100000],
 };
 const SETTINGS = ['com.apple.systempreferences', '/System/Applications/System Settings.app/Contents/MacOS/System Settings'];
+// Whether process `pid` is macOS's own authentication with a window of its own on screen: { ok, why, windows } (its
+// windows that count, by number and place, so that a caller can tell the same dialog from another one later).
+function judge(pid) {
+  const a = $.NSRunningApplication.runningApplicationWithProcessIdentifier(pid);
+  const bundle = a && !a.isNil() && !a.bundleIdentifier.isNil() ? ObjC.unwrap(a.bundleIdentifier) : '';
+  const path = a && !a.isNil() && !a.executableURL.isNil() ? ObjC.unwrap(a.executableURL.path) : '';
+  const name = a && !a.isNil() && !a.localizedName.isNil() ? ObjC.unwrap(a.localizedName) : 'another program';
+  const windows = (ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(1 | 16, 0))) || []).filter((w) => w.kCGWindowOwnerPID === pid);
+  const seen = (list) => list.map((w) => [w.kCGWindowNumber, w.kCGWindowBounds.X, w.kCGWindowBounds.Y, w.kCGWindowBounds.Width, w.kCGWindowBounds.Height]);
+  const rule = SYSTEM[bundle];
+  if (rule) {
+    const mine = windows.filter((w) => w.kCGWindowLayer >= rule[1]);
+    return rule[0] === path && mine.length > 0 ? { ok: true, why: bundle, windows: seen(mine) } : { ok: false, why: 'the password field belongs to ' + name };
+  }
+  if (bundle === SETTINGS[0] && path === SETTINGS[1]) {
+    const mine = windows.filter((w) => w.kCGWindowLayer === 0);
+    const sizes = mine.map((w) => w.kCGWindowBounds);
+    const biggest = Math.max(0, ...sizes.map((b) => b.Width * b.Height));
+    // Its unlock panel is a small window of its own, 260 points wide on macOS 26.5 and as tall as its words need
+    // (323 points in Users & Groups, some 370 for "Privacy & Security is trying to modify your system settings":
+    // the release check of 2026-11-26 met that one and was refused by a narrower rule). Other password fields of
+    // System Settings (a Wi-Fi password, another account's) stand in wider sheets, some with "Show password".
+    const panels = mine.filter((w) => { const b = w.kCGWindowBounds; return b.Width >= 240 && b.Width <= 300 && b.Height >= 260 && b.Height <= 480 && b.Width * b.Height < biggest; });
+    return panels.length > 0 && mine.length >= 2 ? { ok: true, why: 'System Settings unlock panel', windows: seen(panels) } : { ok: false, why: 'the password field is a field of System Settings, not its unlock panel' };
+  }
+  return { ok: false, why: 'the password field belongs to ' + name };
+}
 function run() {
-  const answer = (ok, why) => JSON.stringify({ ok, why });
-  if (!$.IsSecureEventInputEnabled()) return answer(false, 'the keyboard is not in a password field');
+  const answer = (verdict) => JSON.stringify(verdict);
+  if (!$.IsSecureEventInputEnabled()) return answer({ ok: false, why: 'the keyboard is not in a password field' });
   let pid = null;
   try {
     const app = Application.currentApplication(); app.includeStandardAdditions = true;
     const m = app.doShellScript('/usr/sbin/ioreg -l -w 0 -d 4 -c IOResources -k IOConsoleUsers').match(/"kCGSSessionSecureInputPID"=(\d+)/);
     if (m) pid = Number(m[1]);
   } catch (e) {}
-  if (pid === null) return answer(false, 'macOS does not say which program has the password field');
-  const a = $.NSRunningApplication.runningApplicationWithProcessIdentifier(pid);
-  const bundle = a && !a.isNil() && !a.bundleIdentifier.isNil() ? ObjC.unwrap(a.bundleIdentifier) : '';
-  const path = a && !a.isNil() && !a.executableURL.isNil() ? ObjC.unwrap(a.executableURL.path) : '';
-  const name = a && !a.isNil() && !a.localizedName.isNil() ? ObjC.unwrap(a.localizedName) : 'another program';
-  const windows = (ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(1 | 16, 0))) || []).filter((w) => w.kCGWindowOwnerPID === pid);
-  const rule = SYSTEM[bundle];
-  if (rule) return rule[0] === path && windows.some((w) => w.kCGWindowLayer >= rule[1]) ? answer(true, bundle) : answer(false, 'the password field belongs to ' + name);
-  if (bundle === SETTINGS[0] && path === SETTINGS[1]) {
-    const mine = windows.filter((w) => w.kCGWindowLayer === 0).map((w) => w.kCGWindowBounds);
-    const biggest = Math.max(0, ...mine.map((b) => b.Width * b.Height));
-    // Its unlock panel is a small window of its own, 260 points wide on macOS 26.5 and as tall as its words need
-    // (323 points in Users & Groups, some 370 for "Privacy & Security is trying to modify your system settings":
-    // the release check of 2026-11-26 met that one and was refused by a narrower rule). Other password fields of
-    // System Settings (a Wi-Fi password, another account's) stand in wider sheets, some with "Show password".
-    const panel = mine.some((b) => b.Width >= 240 && b.Width <= 300 && b.Height >= 260 && b.Height <= 480 && b.Width * b.Height < biggest);
-    return panel && mine.length >= 2 ? answer(true, 'System Settings unlock panel') : answer(false, 'the password field is a field of System Settings, not its unlock panel');
+  const held = pid === null ? { ok: false, why: 'macOS does not say which program has the password field' } : judge(pid);
+  if (held.ok) return answer({ ok: true, why: held.why });
+  // Another app can hold macOS's secure input for days (WeChat did, 2026-12-04), and macOS then names it while a
+  // dialog's password field has the keyboard. The keyboard is the front app's: when that is macOS's own
+  // authentication, whether its password field (not its user-name field) has the keyboard is for the caller to make
+  // sure of by what the dialog says (password_field_at, and the check after the first character).
+  // (Only when macOS did name a holder, and only for its authentication prompts and the lock screen: an unlock panel
+  // of System Settings is told from its other sheets by its size alone.)
+  const front = $.NSWorkspace.sharedWorkspace.frontmostApplication;
+  const frontPid = front && !front.isNil() ? front.processIdentifier : null;
+  if (pid !== null && frontPid !== null && frontPid !== pid) {
+    const shown = judge(frontPid);
+    if (shown.ok && shown.why === 'System Settings unlock panel') return answer({ ok: false, why: held.why });
+    const display = $.CGDisplayBounds($.CGMainDisplayID());
+    if (shown.ok) return answer({ ok: false, why: held.why, front: shown.why, windows: shown.windows, display: [display.size.width, display.size.height] });
   }
-  return answer(false, 'the password field belongs to ' + name);
+  return answer({ ok: false, why: held.why });
 }
 """
+INPUT_OPS = ("move", "click", "drag", "scroll", "key", "type", "password", "typed")
 ONLY_SYSTEM_FIELDS = ("the stored Mac password is typed only into a password field of macOS itself (an administrator or keychain "
                       "prompt, the lock screen, the unlock panel of System Settings)")
 
 
-def system_password_field() -> tuple[bool, str]:
-    """Is the keyboard of THIS Mac in a password field of macOS's own authentication? (ok, why). Anything unclear is a no."""
+def system_password_field() -> tuple[bool, str, dict | None]:
+    """Is the keyboard of THIS Mac in a password field of macOS's own authentication? (ok, why, front). Anything unclear
+    is a no. `front`, with a no: macOS's own authentication is the app in front while another app holds the secure
+    input macOS would name the field's owner by ({"app", "windows"}: its dialog windows, by number and place); whether
+    the keyboard is in its password field is then for the caller to make sure of (password_field_at, after_first)."""
     try:
         out = subprocess.run(["/usr/bin/osascript", "-l", "JavaScript", "-e", PASSWORD_FIELD_JXA], capture_output=True, text=True, timeout=10)
         verdict = json.loads(out.stdout.strip() or "{}")
-        return verdict.get("ok") is True, str(verdict.get("why") or "macOS gave no answer")
+        front = ({"app": str(verdict["front"]), "windows": verdict["windows"], "display": verdict.get("display")}
+                 if verdict.get("front") and verdict.get("windows") else None)
+        return verdict.get("ok") is True, str(verdict.get("why") or "macOS gave no answer"), front
     except (OSError, ValueError, subprocess.SubprocessError):
-        return False, "macOS could not be asked where the keyboard is"
+        return False, "macOS could not be asked where the keyboard is", None
+
+
+# The words that mark a field as the password's, as a label beside it or as the hint inside it, and those of a field
+# that shows what is typed. (macOS's dialogs in English and Chinese.)
+PASSWORD_WORDS = re.compile(r"^(?:enter\s+(?:your\s+)?|输入|輸入)?(?:pass(?:word|code)|密\s*[码碼]|口令)\s*[:：]?$", re.IGNORECASE)
+NAME_WORDS = re.compile(r"^(?:user\s*name|name|account(?:\s+name)?|用户名|用戶名|名称|名稱|帐户|帳戶|账户)\s*[:：]?$", re.IGNORECASE)
+DOTS = re.compile(r"^[\s•●·∙⋅*.…]+$")
+
+
+def read_lines(image) -> list[dict] | None:
+    """The lines of text in a PIL image ([{"text", "x", "y", "w", "h"}], image pixels), or None when there is no way to read."""
+    program = reader()
+    if program is None or sys.platform != "darwin":
+        return None
+    with tempfile.NamedTemporaryFile(dir=STATE_DIR, suffix=".png", delete=False) as temp:
+        image.save(temp, format="PNG")
+    try:
+        done = subprocess.run([str(program), temp.name], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    finally:
+        os.unlink(temp.name)
+    if done.returncode != 0:
+        return None
+    try:
+        return [line for line in json.loads(done.stdout or "[]") if isinstance(line.get("text"), str)]
+    except ValueError:
+        return None
+
+
+def shown_in_clear(before: list[dict], after: list[dict], ch: str) -> bool:
+    """Whether the dialog read again after the first character may show it (it went into a field that shows what is
+    typed, a user name's): any words it did not have before, or a reading that no longer has most of its words (then
+    nothing can be told). Only dots, and words gone (the hint of the field typed into), are what a password field does."""
+    same = lambda text: re.sub(r"\s+", "", text).casefold()
+    had = {same(line["text"]) for line in before if same(line["text"])}
+    now = {same(line["text"]) for line in after if same(line["text"])}
+    if any(not DOTS.match(line["text"]) and same(line["text"]) and same(line["text"]) not in had for line in after):
+        return True
+    return len(had & now) * 2 < len(had)
+
+
+def password_field_at(lines: list[dict], x: int, y: int) -> str | None:
+    """Why the field at (x, y) of a dialog read as `lines` (in the same pixels) is not marked as the password's, or None
+    when it is: on its row, a "Password"/"密码" label to its left or that hint inside it, and no user-name label."""
+    row = [line for line in lines if line["y"] - line["h"] * 0.75 <= y <= line["y"] + line["h"] * 1.75 and line["x"] <= x + 400]
+    if any(NAME_WORDS.match(line["text"].strip()) for line in row):
+        return "the field clicked is the user name's"
+    marks = [line for line in row if PASSWORD_WORDS.match(line["text"].strip())]
+    if not marks:
+        return "the field clicked is not marked as a password field"
+    # In the field itself: right of a label that ends in a colon ("Password:"), or on the hint inside the field (which
+    # starts a little inside its left edge). A click beside it leaves the keyboard where it was (the user name's field).
+    if not any(x > line["x"] + line["w"] if line["text"].strip()[-1:] in ":：" else x >= line["x"] - 24 for line in marks):
+        return "the click was beside the password field, not in it"
+    return None
 
 
 CLICK_FIRST = ("click the field first (shot, then click X Y on it) and repeat this: a new connection to the screen "
@@ -740,9 +828,17 @@ async def serve() -> None:
             new one when the screen is next wanted)."""
             before = changes
             ask(client)
-            end = loop.time() + STALL_SECONDS
+            # Asked once more before the connection is given up: Screen Sharing can be slow to answer for a moment while
+            # macOS takes a password (the release check of 0.1.20, 2026-12-04: a key after the stored password typed
+            # into System Settings' unlock panel found the connection "stopped", three times out of three).
+            end, again = loop.time() + STALL_SECONDS, True
             while changes == before:
                 if loop.time() > end:
+                    if again:
+                        again = False
+                        ask(client)
+                        end = loop.time() + STALL_SECONDS
+                        continue
                     stalled.set()
                     raise RuntimeError(STALLED)
                 await asyncio.sleep(0.02)
@@ -923,9 +1019,13 @@ async def serve() -> None:
                     note(f"{key_description(str(command['spec']))} (webssh screen view)")
                     answer({"id": ident, "ok": True})
                 elif op == "type":
-                    text = typable(str(command["text"])[:2000], secret=False)
+                    # (secret: a password the owner gave for a system dialog, typed a character at a time by webssh
+                    # after asking where the keyboard is: not one word of it in this log, nor in an error.)
+                    secret = command.get("secret") is True
+                    text = typable(str(command["text"])[:2000], secret=secret)
                     client.keyboard.write(text)
-                    note(f"typed {len(text)} characters (webssh screen view)")
+                    if not secret:
+                        note(f"typed {len(text)} characters (webssh screen view)")
                     answer({"id": ident, "ok": True})
                 else:
                     answer({"id": ident, "error": f"unknown op {op}"})
@@ -993,6 +1093,9 @@ async def daemon() -> None:
         got_frame = asyncio.Event()
         # Whether a click has put the keyboard somewhere on this connection (see CLICK_FIRST).
         clicked = False
+        # Where that click was (screen pixels): the field a password typed next goes into.
+        last_click: tuple[int, int] | None = None
+        input_lock = asyncio.Lock()
         # Set when the screen stopped sending pictures: this helper then ends (see current()).
         stalled = asyncio.Event()
         pointer = [client.video.width // 2, client.video.height // 2]
@@ -1081,9 +1184,17 @@ async def daemon() -> None:
             await asyncio.wait_for(got_frame.wait(), timeout=8)
             before = last_update
             ask(client)
-            end = loop.time() + STALL_SECONDS
+            # Asked once more before the connection is given up: Screen Sharing can be slow to answer for a moment while
+            # macOS takes a password (the release check of 0.1.20, 2026-12-04: a key after the stored password typed
+            # into System Settings' unlock panel found the connection "stopped", three times out of three).
+            end, again = loop.time() + STALL_SECONDS, True
             while last_update == before:
                 if loop.time() > end:
+                    if again:
+                        again = False
+                        ask(client)
+                        end = loop.time() + STALL_SECONDS
+                        continue
                     stalled.set()
                     raise RuntimeError(STALLED)
                 await asyncio.sleep(0.02)
@@ -1116,8 +1227,32 @@ async def daemon() -> None:
                     client.keyboard.write(ch)
                 await asyncio.sleep(delay)
 
+        async def front_dialog(front: dict) -> tuple[tuple[int, int, int, int] | None, list[dict] | None, str]:
+            """The window of macOS's own authentication in front (system_password_field) that the last click was in,
+            read: (its box in screen pixels, its lines of text in screen pixels, why not when either is None)."""
+            await current()
+            await settled()
+            pixels = client.video.as_rgba()
+            height, width = pixels.shape[:2]
+            points = front.get("display") or [0, 0]
+            # (Only a screen that is this Mac's main display: the windows' places are in its points.)
+            if not points[0] or not points[1] or abs(width / height - points[0] / points[1]) > 0.01:
+                return None, None, "the screen shared is not just this Mac's main display, so where the dialog is cannot be told"
+            scale = width / float(points[0])
+            boxes = [(int(w[1] * scale), int(w[2] * scale), int((w[1] + w[3]) * scale), int((w[2] + w[4]) * scale)) for w in front["windows"]]
+            mine = [b for b in boxes if last_click and b[0] <= last_click[0] < b[2] and b[1] <= last_click[1] < b[3]]
+            if not mine:
+                return None, None, f"the last click was not on the dialog of {front['app']} in front"
+            x0, y0, x1, y1 = max(0, mine[0][0]), max(0, mine[0][1]), min(width, mine[0][2]), min(height, mine[0][3])
+            if x1 - x0 < 20 or y1 - y0 < 20:
+                return None, None, "its dialog is not on the screen"
+            lines = await asyncio.to_thread(read_lines, Image.fromarray(pixels[y0:y1, x0:x1, :3].copy()))
+            if lines is None:
+                return (x0, y0, x1, y1), None, "its dialog could not be read to see which field has the keyboard"
+            return (x0, y0, x1, y1), [{**line, "x": line["x"] + x0, "y": line["y"] + y0} for line in lines], ""
+
         async def do(command: dict) -> dict:
-            nonlocal clicked
+            nonlocal clicked, last_click
             op = command.get("op")
             if op == "keyboard":
                 # Has a click put the keyboard somewhere since this helper connected? (See CLICK_FIRST.)
@@ -1126,6 +1261,8 @@ async def daemon() -> None:
                 return {"error": f"nothing was typed: {CLICK_FIRST}"}
             if op in ("move", "click", "drag", "scroll", "key", "type", "password", "typed"):
                 await alive()
+            if op in ("drag", "scroll", "key", "type", "typed"):
+                last_click = None  # (the keyboard may be elsewhere now: a password needs a click on its field first)
             if op in ("move", "click", "drag"):
                 # A point past the screen's edge is not clamped onto it: the edge itself does things (an auto-hidden
                 # Dock comes up, a hot corner fires). On 2 Dec 2026 three clicks at y 2022-2058 of a 1964-high
@@ -1199,6 +1336,7 @@ async def daemon() -> None:
                 await asyncio.sleep(0.3)
                 note(f"{'double-' if command.get('double') else ''}{'right-' if command.get('right') else ''}click at screen {x},{y}")
                 clicked = True
+                last_click = (x, y)
                 return {"ok": True}
             if op == "drag":
                 # Press at one point, glide to the other, let go: moves a window by its title bar.
@@ -1222,21 +1360,58 @@ async def daemon() -> None:
                 return {"ok": True, "clicked": clicked}
             if op == "password" and not TARGET:
                 # (Asked at the last moment: the keyboard can have moved since the click.)
-                allowed, why = await asyncio.to_thread(system_password_field)
+                allowed, why, front = await asyncio.to_thread(system_password_field)
+                read: list[dict] | None = None
+                if not allowed and front is not None:
+                    # Another app holds macOS's secure input (WeChat does for days), so macOS cannot say whose field
+                    # has the keyboard; macOS's own authentication is in front. Its dialog says which field the click
+                    # put the keyboard in: the one marked "Password" ("密码"), not the user name's. (The click must be
+                    # the last thing done on this connection: a key or text since can have moved the keyboard.)
+                    if last_click is None:
+                        why = f"{why}, and no click on its password field came last on this connection (a key, text or a scroll since may have moved the keyboard)"
+                    else:
+                        _, read, problem = await front_dialog(front)
+                        if read is not None:
+                            problem = password_field_at(read, *last_click) or ""
+                        if problem:
+                            why = f"{why}, and {problem}"
+                        else:
+                            allowed = True
                 if not allowed:
                     note(f"the stored login password was NOT typed: {why}")
                     return {"error": f"nothing was typed: {ONLY_SYSTEM_FIELDS}; now {why}. Click the password field of the system's own dialog and repeat; for any other password use `ask`"}
-                # And asked again before every character: something that takes the keyboard away while the password
-                # is being typed (a window opened meanwhile) gets at most the character that was on its way.
+                # And asked again before every character (the first too: reading the dialog took a moment): something
+                # that takes the keyboard away while the password is being typed (a window opened meanwhile) gets at
+                # most the character that was on its way. Found by its dialog, it must stay that same dialog (the
+                # same windows in the same places, still in front), whatever macOS says of secure input meanwhile.
                 secret = typable(login_password(), secret=True)
-                for index, ch in enumerate(secret):
-                    if index:
-                        allowed, why = await asyncio.to_thread(system_password_field)
-                        if not allowed:
-                            note(f"typing the stored login password was stopped part-way: {why}")
-                            return {"error": f"typing stopped part-way: the keyboard left the system's password field ({why}). Look at the screen: clear whatever holds the typed characters, and tell the user that part of the Mac password may have been typed outside a password field"}
-                    await write(ch, 0.02)
-                del secret
+                sent = 0
+                try:
+                    for index, ch in enumerate(secret):
+                        now_ok, now_why, now_front = await asyncio.to_thread(system_password_field)
+                        still = now_ok if front is None or read is None else (now_front is not None and now_front["app"] == front["app"] and now_front["windows"] == front["windows"])
+                        if not still:
+                            note(f"typing the stored login password was stopped after {sent} characters: {now_why}")
+                            if not sent:
+                                return {"error": f"nothing was typed: the keyboard left the system's password field before the first character ({now_why}). Look at the screen and repeat"}
+                            return {"error": f"typing stopped after {sent} characters: the keyboard left the system's password field ({now_why}). Look at the screen: clear whatever holds the typed characters, and tell the user that part of the Mac password may have been typed outside a password field"}
+                        await write(ch, 0.02)
+                        sent += 1
+                        if index == 0 and read is not None:
+                            # The dialog read again after the first character: had it gone into a field that shows what
+                            # is typed (the user name's kept the keyboard), it shows; a reading that tells nothing stops too.
+                            await asyncio.sleep(0.25)
+                            _, again, _ = await front_dialog(front)
+                            if again is None or shown_in_clear(read, again, ch):
+                                note("typing the stored login password was stopped after one character: it may show in the dialog")
+                                return {"error": "typing stopped after 1 character: " + ("the dialog could not be read again to check that it went into the password field" if again is None else "the dialog's words changed, so it may have gone into a field that shows what is typed") + ". Look at the screen: clear that field (if it shows a character, tell the user one character of the Mac password was shown), click the password field itself and repeat"}
+                except Exception as err:  # noqa: BLE001 - what was typed is said, whatever went wrong
+                    if not sent:
+                        raise
+                    note(f"typing the stored login password was stopped after {sent} characters: {type(err).__name__}")
+                    return {"error": f"typing stopped after {sent} characters ({err}). Look at the screen: clear whatever holds the typed characters, and tell the user that part of the Mac password may have been typed outside a password field"}
+                finally:
+                    del secret
                 note("typed the stored login password")
                 if command.get("enter"):
                     await asyncio.sleep(0.2)
@@ -1262,7 +1437,13 @@ async def daemon() -> None:
                     return
                 last_command = loop.time()
                 try:
-                    reply = await do(json.loads(line))
+                    command = json.loads(line)
+                    if command.get("op") in INPUT_OPS:
+                        # (One at a time: a click from another caller must not land between two characters of a password.)
+                        async with input_lock:
+                            reply = await do(command)
+                    else:
+                        reply = await do(command)
                 except Exception as err:  # noqa: BLE001 - reported to the caller
                     reply = {"error": str(err) or type(err).__name__}
                 last_command = loop.time()
