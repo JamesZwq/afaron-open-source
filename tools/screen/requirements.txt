@@ -1,9 +1,20 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 The webssh authors
-asyncvnc==1.3.0
-cffi==2.1.1
-cryptography==50.0.2
-keysymdef==1.2.0
-numpy==2.5.5
-pillow==13.0.0
-pycparser==3.12
+# Each package by its version and by the SHA-256 PyPI lists for its wheels that fit (CPython 3.14, macOS arm64):
+# pip installs no other file.
+asyncvnc==1.3.0 \
+    --hash=sha256:f4de4e858449325aefcf82a46b34befb34afdd811e20e7af9b0440192e496e74
+cffi==2.1.1 \
+    --hash=sha256:661c298b4821edebead0c91edd2b00374d67ad7c5a1f7a91d4442633b79d6a72
+cryptography==50.0.2 \
+    --hash=sha256:fa8f5efb344d6908a1ce62f4a24e2e5780f825d6f53f5f50ec5ffacac72936cb \
+    --hash=sha256:0ec5f09541743261e66e291b4a0cbf0fb2997aeaab6d9e9c740b9dba1b58d1c2
+keysymdef==1.2.0 \
+    --hash=sha256:19a5c2263a861f3ff884a1f58e2b4f7efa319ffc9d11f9ba8e20129babc31a9e
+numpy==2.5.5 \
+    --hash=sha256:7ca51125c76817de53473dae31ddc17213776472761bea9cca68a1a0037a4827 \
+    --hash=sha256:229743571f901a082f031f511dc4f926b4b4a714075d98b1ff2af62d836365ac
+pillow==13.0.0 \
+    --hash=sha256:d9b0a2bee3f3e03e9f29057aedb807dbf1e1d96ee1b9d0f422d9db6c8583271d
+pycparser==3.12 \
+    --hash=sha256:a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e

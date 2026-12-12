@@ -27,9 +27,38 @@ def output(command):
     return result.stdout.strip() if result.returncode == 0 else ""
 
 
+# Linux: a process is read from /proc, and known by its start in clock ticks after boot. procps's lstart is worked
+# out from the boot time on every run, which a clock set since boot moves (server/platform.ts says the same).
+LINUX = sys.platform.startswith("linux")
+
+
+def proc_read(pid, name):
+    try:
+        with open(f"/proc/{pid}/{name}", "rb") as file:
+            return file.read().decode("utf-8", "replace")
+    except OSError:
+        return None
+
+
+def proc_info(pid, command):
+    text = proc_read(pid, "stat")
+    # The name in parentheses may hold spaces and parentheses itself: the fields start after the LAST ")".
+    # fields[0] is the state, [1] the parent, [4] the terminal (0: none), [19] the start.
+    fields = text[text.rfind(")") + 1:].split() if text else []
+    if len(fields) < 20 or not fields[19].isdigit() or fields[0] == "Z":
+        return None
+    info = int(fields[1]), {"pid": pid, "start": fields[19]}
+    if not command:
+        return info
+    words = [word for word in (proc_read(pid, "cmdline") or "").split("\0") if word]
+    return (*info, fields[4] if fields[4] != "0" else "?", " ".join(words))
+
+
 def process_info(pid, command=False):
     if not isinstance(pid, int) or pid < 1:
         return None
+    if LINUX:
+        return proc_info(pid, command)
     columns = "ppid=,stat=,lstart=" + (",tty=,command=" if command else "")
     fields = output(["/bin/ps", "-ww", "-o", columns, "-p", str(pid)]).split(None, 8)
     if len(fields) < 7 or fields[1].startswith("Z"):
@@ -50,6 +79,28 @@ def tmux(socket, target):
     if len(fields) == 3 and fields[0].isdigit() and fields[1].startswith("$"):
         return {"socket": os.path.realpath(socket), "server": int(fields[0]), "id": fields[1], "name": fields[2]}
     return None
+
+
+def unix_sockets(pid):
+    """The paths of the Unix sockets process `pid` holds: lsof on macOS; /proc on Linux, which seldom has lsof."""
+    if not LINUX:
+        lines = output(["/usr/sbin/lsof", "-nP", "-a", "-p", str(pid), "-U", "-Fn"]).splitlines()
+        return [line[1:] for line in lines if line.startswith("n/")]
+    held = set()
+    try:
+        descriptors = os.listdir(f"/proc/{pid}/fd")
+    except OSError:
+        return []
+    for fd in descriptors:
+        try:
+            link = os.readlink(f"/proc/{pid}/fd/{fd}")
+        except OSError:
+            continue
+        if link.startswith("socket:["):
+            held.add(link[8:-1])
+    # Each row: Num RefCount Protocol Flags Type St Inode Path (a path may hold spaces).
+    rows = (proc_read("net", "unix") or "").splitlines()[1:]
+    return [row[7] for row in (line.split(None, 7) for line in rows) if len(row) == 8 and row[6] in held and row[7].startswith("/")]
 
 
 def agent_command(command):
@@ -90,11 +141,7 @@ def identity():
         # Codex can strip TMUX from its MCP children. The pane process is a direct
         # child of its tmux server, even when the MCP itself has no terminal.
         if agent and re.match(r"^(?:\S*/)?tmux(?:[:\s]|$)", command):
-            sockets = output(["/usr/sbin/lsof", "-nP", "-a", "-p", str(pid), "-U", "-Fn"])
-            for line in sockets.splitlines():
-                if not line.startswith("n/"):
-                    continue
-                socket = line[1:]
+            for socket in unix_sockets(pid):
                 panes = output([tmux_binary(), "-S", socket, "list-panes", "-a", "-F", "#{pane_pid}|#{pane_id}"])
                 for row in panes.splitlines():
                     process, _, pane_id = row.partition("|")
